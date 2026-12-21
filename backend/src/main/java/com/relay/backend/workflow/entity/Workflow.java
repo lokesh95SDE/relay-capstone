@@ -1,3 +1,4 @@
+
 package com.relay.backend.workflow.entity;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,6 +22,7 @@ public class Workflow {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // Transitional fields retained for compatibility.
     @Convert(converter = WorkflowStatusConverter.class)
     @Column(nullable = false, length = 30)
     private WorkflowStatus status;
@@ -29,6 +31,9 @@ public class Workflow {
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode definition;
 
+    @Column(name = "current_published_version")
+    private Integer currentPublishedVersion;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -36,7 +41,6 @@ public class Workflow {
     private Instant updatedAt;
 
     protected Workflow() {
-        // Required by JPA
     }
 
     public Workflow(
@@ -48,7 +52,7 @@ public class Workflow {
         this.id = id;
         this.name = name;
         this.description = description;
-        this.definition = definition;
+        this.definition = definition.deepCopy();
         this.status = WorkflowStatus.DRAFT;
     }
 
@@ -62,6 +66,15 @@ public class Workflow {
     @PreUpdate
     protected void onUpdate() {
         this.updatedAt = Instant.now();
+    }
+
+    public void publishVersion(
+            int versionNumber,
+            JsonNode publishedDefinition
+    ) {
+        this.currentPublishedVersion = versionNumber;
+        this.status = WorkflowStatus.PUBLISHED;
+        this.definition = publishedDefinition.deepCopy();
     }
 
     public String getId() {
@@ -82,6 +95,10 @@ public class Workflow {
 
     public JsonNode getDefinition() {
         return definition;
+    }
+
+    public Integer getCurrentPublishedVersion() {
+        return currentPublishedVersion;
     }
 
     public Instant getCreatedAt() {
