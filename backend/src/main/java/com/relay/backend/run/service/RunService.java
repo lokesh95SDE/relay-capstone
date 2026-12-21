@@ -1,0 +1,126 @@
+
+package com.relay.backend.run.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.relay.backend.run.dto.CreateRunRequest;
+import com.relay.backend.run.dto.RunResponse;
+import com.relay.backend.run.entity.Run;
+import com.relay.backend.run.entity.TriggerType;
+import com.relay.backend.run.repository.RunRepository;
+import com.relay.backend.workflow.entity.Workflow;
+import com.relay.backend.workflow.entity.WorkflowStatus;
+import com.relay.backend.workflow.entity.WorkflowVersion;
+import com.relay.backend.workflow.repository.WorkflowRepository;
+import com.relay.backend.workflow.repository.WorkflowVersionRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+
+@Service
+public class RunService {
+
+    private final RunRepository runRepository;
+    private final WorkflowRepository workflowRepository;
+    private final WorkflowVersionRepository versionRepository;
+
+    public RunService(
+            RunRepository runRepository,
+            WorkflowRepository workflowRepository,
+            WorkflowVersionRepository versionRepository
+    ) {
+        this.runRepository = runRepository;
+        this.workflowRepository = workflowRepository;
+        this.versionRepository = versionRepository;
+    }
+
+    @Transactional
+    public RunResponse createRun(
+            String workflowId,
+            CreateRunRequest request
+    ) {
+
+        // 1. Lock the workflow to coordinate with publishing.
+        Workflow workflow = workflowRepository
+                .findByIdForUpdate(workflowId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Workflow not found: " + workflowId
+                ));
+
+        // 2. Find the current published version.
+        Integer publishedVersion =
+                workflow.getCurrentPublishedVersion();
+
+        if (publishedVersion == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Workflow has no published version"
+            );
+        }
+
+        // 3. Retrieve the exact published version.
+        WorkflowVersion version = versionRepository
+                .findByWorkflow_IdAndVersionNumber(
+                        workflowId,
+                        publishedVersion
+                )
+                .orElseThrow(() -> new IllegalStateException(
+                        "Current published version does not exist"
+                ));
+
+        if (version.getStatus() != WorkflowStatus.PUBLISHED) {
+            throw new IllegalStateException(
+                    "Current workflow version is not published"
+            );
+        }
+
+        // 4. Normalize and validate input.
+        JsonNode input = request == null || request.input() == null
+                ? JsonNodeFactory.instance.objectNode()
+                : request.input();
+
+        if (!input.isObject()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Run input must be a JSON object"
+            );
+        }
+
+        // 5. Generate a unique Run ID.
+        String runId = "run_" + UUID.randomUUID();
+
+        // 6. Capture an independent definition snapshot.
+        Run run = new Run(
+                runId,
+                workflowId,
+                version.getVersionNumber(),
+                version.getDefinition(),
+                TriggerType.MANUAL,
+                input
+        );
+
+        // 7. Persist the Run.
+        Run savedRun = runRepository.save(run);
+
+        return toResponse(savedRun);
+    }
+
+    private RunResponse toResponse(Run run) {
+
+        return new RunResponse(
+                run.getRunId(),
+                run.getWorkflowId(),
+                run.getWorkflowVersion(),
+                run.getStatus(),
+                run.getTriggerType(),
+                run.getStepsExecuted(),
+                run.getCreatedAt(),
+                run.getStartedAt(),
+                run.getFinishedAt()
+        );
+    }
+}
