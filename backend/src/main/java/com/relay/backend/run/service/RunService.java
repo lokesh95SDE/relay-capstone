@@ -7,6 +7,7 @@ import com.relay.backend.run.dto.CreateRunRequest;
 import com.relay.backend.run.dto.RunResponse;
 import com.relay.backend.run.entity.Run;
 import com.relay.backend.run.entity.TriggerType;
+import com.relay.backend.run.repository.QueueJobRepository;
 import com.relay.backend.run.repository.RunRepository;
 import com.relay.backend.workflow.entity.Workflow;
 import com.relay.backend.workflow.entity.WorkflowStatus;
@@ -17,21 +18,24 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.relay.backend.run.entity.QueueJob;
 import java.util.UUID;
 
 @Service
 public class RunService {
 
+    private final QueueJobRepository queueJobRepository;
     private final RunRepository runRepository;
     private final WorkflowRepository workflowRepository;
     private final WorkflowVersionRepository versionRepository;
 
     public RunService(
+            QueueJobRepository queueJobRepository,
             RunRepository runRepository,
             WorkflowRepository workflowRepository,
             WorkflowVersionRepository versionRepository
     ) {
+        this.queueJobRepository = queueJobRepository;
         this.runRepository = runRepository;
         this.workflowRepository = workflowRepository;
         this.versionRepository = versionRepository;
@@ -105,6 +109,11 @@ public class RunService {
 
         // 7. Persist the Run.
         Run savedRun = runRepository.save(run);
+
+        // 8. Create the queue job in the SAME transaction. (f queue-job persistence fails, the Run insertion also rolls back.This is the transactional consistency we want.)
+        QueueJob queueJob = new QueueJob(savedRun.getRunId());
+
+        queueJobRepository.save(queueJob);
 
         return toResponse(savedRun);
     }
