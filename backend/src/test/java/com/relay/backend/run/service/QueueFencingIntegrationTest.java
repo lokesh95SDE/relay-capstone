@@ -26,10 +26,10 @@ class QueueFencingIntegrationTest {
     @Test
     void staleWorkerMustNotCompleteJob() {
 
-        Long jobId = 8L;
+        Long jobId = 10L;
 
         String runId =
-                "run_9d0518e3-aa04-455d-9ce6-985c4de7f2f8";
+                "run_33ac8a38-4f80-4297-9c45-13a5c158c7ee";
 
         // Verify Worker B currently owns generation 2.
         QueueJob before = queueJobRepository.findById(jobId)
