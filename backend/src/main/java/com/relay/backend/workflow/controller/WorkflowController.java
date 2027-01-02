@@ -7,8 +7,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.relay.backend.workflow.dto.WorkflowVersionResponse;
-
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import java.util.List;
+import com.relay.backend.workflow.dto.WorkflowDetailResponse;
 
 @RestController
 @RequestMapping("/workflows")
@@ -57,11 +59,19 @@ public class WorkflowController {
                 .body(response);
     }
 
+
     @GetMapping
     public ResponseEntity<List<WorkflowResponse>> getAllWorkflows() {
 
         return ResponseEntity.ok(
                 workflowService.getAllWorkflows()
+        );
+    }
+
+    @GetMapping("/{workflowId}")
+    public ResponseEntity<WorkflowDetailResponse> getWorkflowById(@PathVariable String workflowId) {
+        return ResponseEntity.ok(
+                workflowService.getWorkflowById(workflowId)
         );
     }
 

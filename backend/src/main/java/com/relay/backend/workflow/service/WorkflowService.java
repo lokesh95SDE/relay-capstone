@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.relay.backend.workflow.dto.WorkflowDetailResponse;
 
 import java.util.List;
 
@@ -222,6 +223,27 @@ public class WorkflowService {
         draft.updateDraftDefinition(newDefinition);
 
         return toVersionResponse(draft);
+    }
+
+    @Transactional(readOnly = true)
+    public WorkflowDetailResponse getWorkflowById(String workflowId) {
+
+        Workflow workflow = workflowRepository.findById(workflowId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Workflow not found: " + workflowId
+                ));
+
+        return new WorkflowDetailResponse(
+                workflow.getId(),
+                workflow.getName(),
+                workflow.getDescription(),
+                workflow.getStatus().name(),
+                workflow.getCurrentPublishedVersion(),
+                workflow.getDefinition(),
+                workflow.getCreatedAt(),
+                workflow.getUpdatedAt()
+        );
     }
 
     private Workflow getWorkflowForUpdate(String workflowId) {
