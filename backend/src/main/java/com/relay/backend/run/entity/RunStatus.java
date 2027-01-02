@@ -1,5 +1,7 @@
 package com.relay.backend.run.entity;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 public enum RunStatus {
 
     QUEUED,
@@ -7,5 +9,10 @@ public enum RunStatus {
     WAITING_APPROVAL,
     SUCCEEDED,
     FAILED,
-    CANCELLED
+    CANCELLED;
+
+    @JsonValue
+    public String toJson() {
+        return name().toLowerCase();
+    }
 }

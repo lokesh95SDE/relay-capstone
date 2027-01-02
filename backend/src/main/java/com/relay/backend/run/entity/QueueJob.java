@@ -154,6 +154,14 @@ public class QueueJob {
         clearLease();
     }
 
+    public void cancel() {
+        if (status == QueueJobStatus.PENDING || status == QueueJobStatus.PROCESSING) {
+            this.status = QueueJobStatus.FAILED;
+            this.lastError = "Run cancelled";
+            clearLease();
+        }
+    }
+
     private void requireProcessing() {
         if (status != QueueJobStatus.PROCESSING) {
             throw new IllegalStateException("Only processing jobs can perform this transition");
